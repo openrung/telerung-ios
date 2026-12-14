@@ -52,6 +52,7 @@ load("//build-system/bazel-utils:plist_fragment.bzl",
 load(
     "@build_configuration//:variables.bzl",
     "telegram_bazel_path",
+    "telegram_app_specific_url_scheme",
     "telegram_use_xcode_managed_codesigning",
     "telegram_bundle_id",
     "telegram_aps_environment",
@@ -437,24 +438,12 @@ plist_fragment(
             <string>{telegram_bundle_id}</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>telegram</string>
-            </array>
-        </dict>
-        <dict>
-            <key>CFBundleTypeRole</key>
-            <string>Viewer</string>
-            <key>CFBundleURLName</key>
-            <string>{telegram_bundle_id}.compatibility</string>
-            <key>CFBundleURLSchemes</key>
-            <array>
-                <string>tg</string>
-                <string>tonsite</string>
-                <string>ton</string>
-                <string>tc</string>
+                <string>{scheme}</string>
             </array>
         </dict>
     </array>
     """.format(
+        scheme = telegram_app_specific_url_scheme,
         telegram_bundle_id = telegram_bundle_id,
     )
 )
@@ -2055,7 +2044,6 @@ ios_application(
         ":UrlTypesInfoPlist",
     ],
     app_icons = [ ":{}_icon".format(name) for name in composer_icon_folders ],
-
     resources = [
         ":LaunchScreen",
         #":DefaultAppIcon",

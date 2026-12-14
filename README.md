@@ -20,7 +20,8 @@ connections outside the main app's account transport are outside this integratio
 
 Use Apple silicon, macOS, Xcode with an iOS Simulator runtime, Python 3 and
 Go 1.26. See [versions.json](versions.json) for the upstream toolchain pins.
-TeleRung requires iOS 17 or later.
+TeleRung requires iOS 17 or later. The sample configuration registers the
+`telerung://` scheme so it can coexist with Telegram.
 
 ```sh
 git clone https://github.com/openrung/openrung-sdk.git
@@ -73,6 +74,8 @@ Choose an installed simulator for `DESTINATION`. The first script checks Go
 formatting, vet, race tests, module licenses and the Swift SDK suite. The second
 compiles the app adapter and tests proxy selection, credential redaction and
 SOCKS address encoding in isolation. Neither requires a Telegram account.
+To run the full MtProtoKit suite on macOS, use
+`(cd submodules/MtProtoKit && swift test --build-system native)`.
 
 The OpenRung SDK and the added files marked MPL-2.0 use the
 [Mozilla Public License 2.0](openrung/LICENSE). The app bundles the SDK's
