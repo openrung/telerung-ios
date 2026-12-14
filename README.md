@@ -1,116 +1,80 @@
-# Telegram iOS Source Code Compilation Guide
+# TeleRung for iOS
 
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
+TeleRung is an **unofficial Telegram client** that embeds the
+[OpenRung SDK](https://github.com/openrung/openrung-sdk). It is based on
+[Telegram iOS 13.5](https://github.com/TelegramMessenger/Telegram-iOS/commit/4334a025cfdfcbf10ed5d98d5f07914797e7c19f)
+and follows [TeleRung for Android](https://github.com/openrung/telerung-android).
+Telegram does not make or endorse TeleRung.
 
-# Creating your Telegram Application
+The main app tries Telegram data centers directly first. If the direct path
+fails, OpenRung can carry those TCP connections through a relay. Selecting a
+proxy in Telegram overrides OpenRung. No VPN or device-wide proxy is required.
 
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
+Use a test account. Relays can see the destination and connection timing.
+Telegram's MTProto encryption remains in place. OpenRung telemetry is disabled.
+Read [what the SDK sends](https://github.com/openrung/openrung-sdk#what-the-sdk-sends)
+before testing. Calls, push notifications, app extensions, web content and other
+connections outside the main app's account transport are outside this integration.
 
-# Quick Compilation Guide
+## Build for Simulator
 
-## Get the Code
+Use Apple silicon, macOS, Xcode with an iOS Simulator runtime, Python 3 and
+Go 1.26. See [versions.json](versions.json) for the upstream toolchain pins.
+TeleRung requires iOS 17 or later.
 
-```
-git clone --recursive -j8 https://github.com/TelegramMessenger/Telegram-iOS.git
-```
-
-## Setup Xcode
-
-Install Xcode (directly from https://developer.apple.com/download/applications or using the App Store).
-
-## Adjust Configuration
-
-1. Generate a random identifier:
-```
-openssl rand -hex 8
-```
-2. Create a new Xcode project. Use `Telegram` as the Product Name. Use `org.{identifier from step 1}` as the Organization Identifier.
-3. Open `Keychain Access` and navigate to `Certificates`. Locate `Apple Development: your@email.address (XXXXXXXXXX)` and double tap the certificate. Under `Details`, locate `Organizational Unit`. This is the Team ID.
-4. Edit `build-system/template_minimal_development_configuration.json`. Use data from the previous steps.
-
-## Generate an Xcode project
-
-```
-python3 build-system/Make/Make.py \
-    --cacheDir="$HOME/telegram-bazel-cache" \
-    generateProject \
-    --configurationPath=build-system/template_minimal_development_configuration.json \
-    --xcodeManagedCodesigning
+```sh
+git clone https://github.com/openrung/openrung-sdk.git
+git clone https://github.com/openrung/telerung-ios.git
+cd telerung-ios
+git submodule update --init --depth 1 --jobs 6
+./openrung/build-sdk.sh
+cp openrung/configuration.example.json openrung/configuration.json
 ```
 
-# Advanced Compilation Guide
+Set your own `api_id` and `api_hash` from [my.telegram.org](https://my.telegram.org/apps)
+in the ignored `openrung/configuration.json` before signing in. The example contains
+placeholders. Use a unique bundle ID and your Apple team ID for a device build.
 
-## Xcode
-
-1. Copy and edit `build-system/appstore-configuration.json`.
-2. Copy `build-system/fake-codesigning`. Create and download provisioning profiles, using the `profiles` folder as a reference for the entitlements.
-3. Generate an Xcode project:
-```
-python3 build-system/Make/Make.py \
-    --cacheDir="$HOME/telegram-bazel-cache" \
-    generateProject \
-    --configurationPath=configuration_from_step_1.json \
-    --codesigningInformationPath=directory_from_step_2
+```sh
+python3 build-system/Make/Make.py --overrideXcodeVersion \
+  --cacheDir="$HOME/telegram-bazel-cache" build \
+  --configurationPath=openrung/configuration.json --xcodeManagedCodesigning \
+  --configuration=debug_sim_arm64 --buildNumber=1
 ```
 
-## IPA
+The simulator build uses no provisioning profiles. Extract
+`bazel-bin/Telegram/Telegram.ipa` and install `Payload/Telegram.app` on a simulator.
+For device signing and project generation, see the
+[upstream build guide](https://github.com/TelegramMessenger/Telegram-iOS/blob/4334a025cfdfcbf10ed5d98d5f07914797e7c19f/README.md).
+Use this checkout, the patched SDK and your own configuration throughout.
 
-1. Repeat the steps from the previous section. Use distribution provisioning profiles.
-2. Run:
-```
-python3 build-system/Make/Make.py \
-    --cacheDir="$HOME/telegram-bazel-cache" \
-    build \
-    --configurationPath=...see previous section... \
-    --codesigningInformationPath=...see previous section... \
-    --buildNumber=100001 \
-    --configuration=release_arm64
-```
+## Integration and tests
 
-# FAQ
+- [Application.swift](Telegram/Telegram-iOS/Application.swift) registers a lazy,
+  process-local SOCKS5 endpoint. The app starts the SDK once, on demand.
+  An unavailable SDK leaves Telegram's direct transport in place.
+- [TelegramCore](submodules/TelegramCore/Sources/Network/Network.swift) chooses
+  the transport proxy at account startup and on proxy changes. Both the Rust
+  engine and MtProtoKit receive the same settings. The helper adds no retries.
+- [The SDK build](openrung/build-sdk.sh) uses a temporary copy of OpenRung
+  0.3.3. Set `OPENRUNG_SDK` if its Git checkout is elsewhere.
+  The stock SDK accepts hostnames. TeleRung adds the same
+  [address list](openrung/telegram.go) and [host matcher](openrung/hosts.patch)
+  as [Android](https://github.com/openrung/telerung-android/tree/820706e970a030a9eb022f5e88739dd3b6e834c5/openrung)
+  so `telegram-dc.invalid` selects Telegram's published IPv4 and IPv6 ranges.
 
-## Xcode is stuck at "build-request.json not updated yet"
-
-Occasionally, you might observe the following message in your build log:
-```
-"/Users/xxx/Library/Developer/Xcode/DerivedData/Telegram-xxx/Build/Intermediates.noindex/XCBuildData/xxx.xcbuilddata/build-request.json" not updated yet, waiting...
-```
-
-Should this occur, simply cancel the ongoing build and initiate a new one.
-
-## Telegram_xcodeproj: no such package 
-
-Following a system restart, the auto-generated Xcode project might encounter a build failure accompanied by this error:
-```
-ERROR: Skipping '@rules_xcodeproj_generated//generator/Telegram/Telegram_xcodeproj:Telegram_xcodeproj': no such package '@rules_xcodeproj_generated//generator/Telegram/Telegram_xcodeproj': BUILD file not found in directory 'generator/Telegram/Telegram_xcodeproj' of external repository @rules_xcodeproj_generated. Add a BUILD file to a directory to mark it as a package.
+```sh
+export DESTINATION='platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
+./openrung/build-sdk.sh test
+./openrung/test-integration.sh
 ```
 
-If you encounter this issue, re-run the project generation steps in the README.
+Choose an installed simulator for `DESTINATION`. The first script checks Go
+formatting, vet, race tests, module licenses and the Swift SDK suite. The second
+compiles the app adapter and tests proxy selection, credential redaction and
+SOCKS address encoding in isolation. Neither requires a Telegram account.
 
-
-# Tips
-
-## Codesigning is not required for simulator-only builds
-
-Add `--disableProvisioningProfiles`:
-```
-python3 build-system/Make/Make.py \
-    --cacheDir="$HOME/telegram-bazel-cache" \
-    generateProject \
-    --configurationPath=path-to-configuration.json \
-    --codesigningInformationPath=path-to-provisioning-data \
-    --disableProvisioningProfiles
-```
-
-## Versions
-
-Each release is built using a specific Xcode version (see `versions.json`). The helper script checks the versions of the installed software and reports an error if they don't match the ones specified in `versions.json`. It is possible to bypass these checks:
-
-```
-python3 build-system/Make/Make.py --overrideXcodeVersion build ... # Don't check the version of Xcode
-```
+The OpenRung SDK and the added files marked MPL-2.0 use the
+[Mozilla Public License 2.0](openrung/LICENSE). The app bundles the SDK's
+[third-party notices](https://github.com/openrung/openrung-sdk/blob/a0ce31991333f5e84f91ae4906f06506cb5a0dd5/THIRD_PARTY_NOTICES.md).
+Upstream code retains its original licensing and attribution.

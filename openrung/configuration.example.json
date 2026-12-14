@@ -1,0 +1,13 @@
+{
+    "bundle_id": "org.openrung.telerung",
+    "api_id": "0",
+    "api_hash": "",
+    "team_id": "XXXXXXXXXX",
+    "is_internal_build": "false",
+    "is_appstore_build": "false",
+    "appstore_id": "0",
+    "app_specific_url_scheme": "telerung",
+    "premium_iap_product_id": "",
+    "enable_siri": false,
+    "enable_icloud": false
+}

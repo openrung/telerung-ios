@@ -168,7 +168,7 @@ genrule(
     visibility = ["//Tests:__subpackages__"],
 )
 
-minimum_os_version = "15.0"
+minimum_os_version = "17.0"
 
 notificationServiceExtensionVersion = "v1"
 
@@ -343,7 +343,7 @@ alternate_icon_folders = [
     "PremiumTurbo",
 ]
 
-composer_icon_folders = ["Telegram"]
+composer_icon_folders = ["TeleRung"]
 
 [
     filegroup(
@@ -385,6 +385,8 @@ swift_library(
         "Telegram-iOS/Application.swift",
     ]),
     data = [
+        "//openrung:sdk/THIRD_PARTY_NOTICES.md",
+        "//openrung:LICENSE",
         ":Icons",
         ":AppResources",
         ":AppIntentVocabularyResources",
@@ -402,6 +404,9 @@ swift_library(
         ":GeneratedPresentationStrings/Resources/PresentationStrings.data",
     ],
     deps = [
+        "//openrung:OpenRung",
+        "//submodules/MtProtoKit:MtProtoKit",
+        "//submodules/TelegramCore:TelegramCore",
         "//submodules/TelegramUI:TelegramUI",
         "//third-party/boringssl:crypto",
     ],
@@ -1803,11 +1808,11 @@ plist_fragment(
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Telegram</string>
+    <string>TeleRung</string>
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}</string>
     <key>CFBundleName</key>
-    <string>Telegram</string>
+    <string>TeleRung</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleSignature</key>
@@ -2050,9 +2055,7 @@ ios_application(
         ":UrlTypesInfoPlist",
     ],
     app_icons = [ ":{}_icon".format(name) for name in composer_icon_folders ],
-    alternate_icons = [
-        ":{}".format(name) for name in alternate_icon_folders
-    ],
+
     resources = [
         ":LaunchScreen",
         #":DefaultAppIcon",

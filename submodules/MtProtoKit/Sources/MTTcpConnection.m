@@ -1,4 +1,5 @@
 #import "MTTcpConnection.h"
+#import "MTSocksConnectRequest.h"
 
 #import <MtProtoKit/MTLogging.h>
 #import <MtProtoKit/MTQueue.h>
@@ -616,23 +617,6 @@ struct socks5_ident_resp
     unsigned char Method;
 };
 
-struct socks5_req
-{
-    unsigned char Version;
-    unsigned char Cmd;
-    unsigned char Reserved;
-    unsigned char AddrType;
-    union {
-        struct in_addr IPv4;
-        struct in6_addr IPv6;
-        struct {
-            unsigned char DomainLen;
-            char Domain[256];
-        };
-    } DestAddr;
-    unsigned short DestPort;
-};
-
 struct socks5_resp
 {
     unsigned char Version;
@@ -1109,11 +1093,7 @@ struct ctr_state {
                     
                     if (MTLogEnabled()) {
                         if (strongSelf->_socksIp != nil) {
-                            if (strongSelf->_socksUsername.length == 0) {
-                                MTLog(@"[MTTcpConnection#%" PRIxPTR " connecting to %@:%d via %@:%d]", (intptr_t)strongSelf, strongSelf->_scheme.address.ip, (int)strongSelf->_scheme.address.port, strongSelf->_socksIp, (int)strongSelf->_socksPort);
-                            } else {
-                                MTLog(@"[MTTcpConnection#%" PRIxPTR " connecting to %@:%d via %@:%d using %@:%@]", (intptr_t)strongSelf, strongSelf->_scheme.address.ip, (int)strongSelf->_scheme.address.port, strongSelf->_socksIp, (int)strongSelf->_socksPort, strongSelf->_socksUsername, strongSelf->_socksPassword);
-                            }
+                            MTLog(@"[MTTcpConnection#%" PRIxPTR " connecting to %@:%d via %@:%d]", (intptr_t)strongSelf, strongSelf->_scheme.address.ip, (int)strongSelf->_scheme.address.port, strongSelf->_socksIp, (int)strongSelf->_socksPort);
                         } else if (strongSelf->_mtpIp != nil && strongSelf->_isWebProxy) {
                             MTLog(@"[MTTcpConnection#%" PRIxPTR " connecting via WEB proxy %@:%d]", (intptr_t)strongSelf, strongSelf->_mtpIp, (int)strongSelf->_mtpPort);
                         } else if (strongSelf->_mtpIp != nil) {
@@ -1492,47 +1472,11 @@ struct ctr_state {
 }
 
 - (void)requestSocksConnection {
-    struct socks5_req req;
-    
-    req.Version = 5;
-    req.Cmd = 1;
-    req.Reserved = 0;
-    req.AddrType = 1;
-    
-    struct in_addr ip4;
-    inet_aton(_scheme.address.ip.UTF8String, &ip4);
-    req.DestAddr.IPv4 = ip4;
-    req.DestPort = _scheme.address.port;
-    
-    NSMutableData *reqData = [[NSMutableData alloc] init];
-    [reqData appendBytes:&req length:4];
-    
-    switch (req.AddrType) {
-        case 1: {
-            [reqData appendBytes:&req.DestAddr.IPv4 length:sizeof(struct in_addr)];
-            break;
-        }
-        case 3: {
-            [reqData appendBytes:&req.DestAddr.DomainLen length:1];
-            [reqData appendBytes:&req.DestAddr.Domain length:req.DestAddr.DomainLen];
-            break;
-        }
-        case 4: {
-            [reqData appendBytes:&req.DestAddr.IPv6 length:sizeof(struct in6_addr)];
-            break;
-        }
-        default: {
-            if (MTLogEnabled()) {
-                MTLog(@"***** %s: invalid socks request address type", __PRETTY_FUNCTION__);
-            }
-            [self closeAndNotifyWithError:true];
-            return;
-        }
+    NSData *reqData = MTSocksConnectRequest(_scheme.address.ip, _scheme.address.port);
+    if (reqData == nil) {
+        [self closeAndNotifyWithError:true];
+        return;
     }
-    
-    unsigned short port = htons(req.DestPort);
-    [reqData appendBytes:&port length:2];
-    
     [_socket writeData:reqData];
     [_socket readDataToLength:4 withTimeout:-1 tag:MTTcpSocksRequest];
 }

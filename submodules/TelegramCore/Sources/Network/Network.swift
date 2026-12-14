@@ -580,8 +580,8 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
             apiEnvironment.disableUpdates = supplementary
             apiEnvironment = apiEnvironment.withUpdatedLangPackCode(languageCode ?? "en")
             
-            if let effectiveActiveServer = proxySettings?.effectiveActiveServer {
-                apiEnvironment = apiEnvironment.withUpdatedSocksProxySettings(effectiveActiveServer.mtProxySettings)
+            if let proxy = TransportProxy.shared.resolve(proxySettings?.effectiveActiveServer?.mtProxySettings) {
+                apiEnvironment = apiEnvironment.withUpdatedSocksProxySettings(proxy)
             }
             
             apiEnvironment = apiEnvironment.withUpdatedNetworkSettings((networkSettings ?? NetworkSettings.defaultSettings).mtNetworkSettings)
@@ -1248,7 +1248,7 @@ public final class Network: NSObject {
             self.context.makeTcpConnectionInterface = self.baseTcpConnectionInterfaceFactory
         }
 
-        let updated = activeServer?.mtProxySettings
+        let updated = TransportProxy.shared.resolve(activeServer?.mtProxySettings)
         self.context.updateApiEnvironment { environment in
             let current = environment?.socksProxySettings
             let updateNetwork: Bool

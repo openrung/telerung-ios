@@ -334,6 +334,10 @@ static NSData *base64_decode(NSString *str) {
 }
 
 - (NSString *)description {
+    if (_secret == nil && !_webProxy) {
+        // This description also becomes part of the persisted API initialization hash.
+        return [NSString stringWithFormat:@"%@:%d+socks", _ip, (int)_port];
+    }
     if (_webProxy) {
         return [NSString stringWithFormat:@"%@:%d+web", _ip, (int)_port];
     }

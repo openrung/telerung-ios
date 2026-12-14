@@ -1,0 +1,13 @@
+{
+  "fill": { "solid": "srgb:0.06275,0.26275,0.23137,1.00000" },
+  "groups": [{
+    "layers": [{
+      "image-name": "Bubble.svg",
+      "name": "TeleRung",
+      "glass": false
+    }],
+    "lighting": "combined",
+    "translucency": { "enabled": false, "value": 1 }
+  }],
+  "supported-platforms": { "squares": "shared" }
+}
