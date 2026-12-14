@@ -10,6 +10,7 @@ apple_static_xcframework_import(
 
 swift_library(
     name = "OpenRung",
+    module_name = "OpenRung",
     srcs = glob(["sdk/Sources/OpenRung/**/*.swift"]),
     deps = [":OpenRungCore"],
     visibility = ["//Telegram:__pkg__"],

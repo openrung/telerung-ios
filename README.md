@@ -18,8 +18,9 @@ connections outside the main app's account transport are outside this integratio
 
 ## Build for Simulator
 
-Use Apple silicon, macOS, Xcode with an iOS Simulator runtime, Python 3 and
-Go 1.26. See [versions.json](versions.json) for the upstream toolchain pins.
+Use Apple silicon, macOS, Xcode with an iOS Simulator runtime and the Metal
+toolchain, Python 3 and Go 1.26. If `xcrun metal --version` reports a missing
+component, run `xcodebuild -downloadComponent MetalToolchain`. See [versions.json](versions.json) for the upstream toolchain pins.
 TeleRung requires iOS 17 or later. The sample configuration registers the
 `telerung://` scheme so it can coexist with Telegram.
 
