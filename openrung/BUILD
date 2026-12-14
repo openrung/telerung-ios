@@ -11,7 +11,12 @@ apple_static_xcframework_import(
 swift_library(
     name = "OpenRung",
     module_name = "OpenRung",
-    srcs = glob(["sdk/Sources/OpenRung/**/*.swift"]),
+    # MTProto uses the SOCKS endpoint. The URLSession helpers need the iOS 17
+    # compile target, while Telegram compiles its libraries for iOS 15.
+    srcs = glob([
+        "sdk/Sources/OpenRung/OpenRung.swift",
+        "sdk/Sources/OpenRung/Internal/*.swift",
+    ]),
     deps = [":OpenRungCore"],
     visibility = ["//Telegram:__pkg__"],
 )

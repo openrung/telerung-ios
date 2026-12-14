@@ -29,6 +29,7 @@ let package = Package(
     targets: [
         .binaryTarget(name: "OpenRungCore", path: "sdk/OpenRungCore.xcframework"),
         .target(name: "OpenRung", dependencies: ["OpenRungCore"], path: "sdk/Sources/OpenRung",
+                exclude: ["OpenRungURLSession.swift"],
                 linkerSettings: [.linkedLibrary("resolv")]),
         .target(name: "MtProtoKit", path: "MtProtoKit"),
         .target(name: "SwiftSignalKit", path: "SwiftSignalKit"),

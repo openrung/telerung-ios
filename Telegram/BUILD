@@ -169,7 +169,7 @@ genrule(
     visibility = ["//Tests:__subpackages__"],
 )
 
-minimum_os_version = "17.0"
+minimum_os_version = "15.0"
 
 notificationServiceExtensionVersion = "v1"
 
@@ -2030,6 +2030,8 @@ ios_application(
         telegram_bundle_id = telegram_bundle_id,
     ),
     families = ["iphone", "ipad"],
+    # Keep upstream's compile target. The app embeds the iOS 17 OpenRung core.
+    minimum_deployment_os_version = "17.0",
     minimum_os_version = minimum_os_version,
     provisioning_profile = select({
         ":disableProvisioningProfilesSetting": None,
