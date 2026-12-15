@@ -1,84 +1,68 @@
+<div align="center">
+
+<img src=".github/telerung.svg" width="128" alt="TeleRung app icon">
+
 # TeleRung for iOS
 
-TeleRung is an **unofficial Telegram client** that embeds the
-[OpenRung SDK](https://github.com/openrung/openrung-sdk). It is based on
-[Telegram iOS 13.5](https://github.com/TelegramMessenger/Telegram-iOS/commit/4334a025cfdfcbf10ed5d98d5f07914797e7c19f)
-and follows [TeleRung for Android](https://github.com/openrung/telerung-android).
-Telegram does not make or endorse TeleRung.
+**An unofficial Telegram client, minimally modified to add the [OpenRung SDK](https://github.com/openrung/openrung-sdk).**
 
-The main app tries Telegram data centers directly first. If the direct path
-fails, OpenRung can carry those TCP connections through a relay. Selecting a
-proxy in Telegram overrides OpenRung. No VPN or device-wide proxy is required.
+[![Build for Simulator](https://img.shields.io/badge/Build-for%20Simulator-10433B?logo=apple&logoColor=white)](openrung/README.md#build-for-simulator)
+[![OpenRung SDK 0.3.3](https://img.shields.io/badge/OpenRung%20SDK-0.3.3-1D8A4F)](https://github.com/openrung/openrung-sdk)
+[![iOS 17+](https://img.shields.io/badge/iOS-17%2B-lightgrey)](openrung/README.md#build-for-simulator)
 
-Use a test account. Relays can see the destination and connection timing.
-Telegram's MTProto encryption remains in place. OpenRung telemetry is disabled.
-Read [what the SDK sends](https://github.com/openrung/openrung-sdk#what-the-sdk-sends)
-before testing. Calls, push notifications, app extensions, web content and other
-connections outside the main app's account transport are outside this integration.
+[TeleRung for Android](https://github.com/openrung/telerung-android) · [WikiRung for Android](https://github.com/openrung/wikirung-android) · [WikiRung for iOS](https://github.com/openrung/wikirung-ios)
 
-## Build for Simulator
+</div>
 
-Use Apple silicon, macOS, Xcode with an iOS Simulator runtime and the Metal
-toolchain, Python 3 and Go 1.26. If `xcrun metal --version` reports a missing
-component, run `xcodebuild -downloadComponent MetalToolchain`. See [versions.json](versions.json) for the upstream toolchain pins.
-TeleRung requires iOS 17 or later. The sample configuration registers the
-`telerung://` scheme so it can coexist with Telegram.
+---
 
-```sh
-git clone https://github.com/openrung/openrung-sdk.git
-git clone https://github.com/openrung/telerung-ios.git
-cd telerung-ios
-git submodule update --init --depth 1 --jobs 6
-./openrung/build-sdk.sh
-cp openrung/configuration.example.json openrung/configuration.json
+TeleRung is [Telegram for iOS](https://github.com/TelegramMessenger/Telegram-iOS)
+with one addition: the OpenRung SDK. It shows what the SDK does in a real app:
+Telegram connects directly while it can, and when the direct connection to
+Telegram's data centers fails, the SDK carries those connections through an
+OpenRung relay. No VPN, no device-wide proxy, nothing else on the device changes.
+
+```mermaid
+flowchart LR
+    app["TeleRung"] -- "direct" --> dc["Telegram"]
+    app -. "if direct fails" .-> relay["OpenRung relay"] -.-> dc
 ```
 
-Set your own `api_id` and `api_hash` from [my.telegram.org](https://my.telegram.org/apps)
-in the ignored `openrung/configuration.json` before signing in. The example contains
-placeholders. Use a unique bundle ID and your Apple team ID for a device build.
+## The integration
 
-```sh
-python3 build-system/Make/Make.py --overrideXcodeVersion \
-  --cacheDir="$HOME/telegram-bazel-cache" build \
-  --configurationPath=openrung/configuration.json --xcodeManagedCodesigning \
-  --configuration=debug_sim_arm64 --buildNumber=1
+The SDK starts once, on demand, and its loopback proxy becomes Telegram's
+default transport proxy:
+
+```swift
+let config = OpenRungConfig(hosts: ["telegram-dc.invalid"], mode: .auto, telemetry: false)
+guard (try? OpenRung.start(config)) == true, let endpoint = OpenRung.proxy else { return nil }
+// endpoint becomes Telegram's default SOCKS5 proxy
 ```
 
-The simulator build uses no provisioning profiles. Extract
-`bazel-bin/Telegram/Telegram.ipa` and install `Payload/Telegram.app` on a simulator.
-For device signing and project generation, see the
-[upstream build guide](https://github.com/TelegramMessenger/Telegram-iOS/blob/4334a025cfdfcbf10ed5d98d5f07914797e7c19f/README.md).
-Use this checkout, the patched SDK and your own configuration throughout.
+| File | Change |
+| --- | --- |
+| [`Application.swift`](Telegram/Telegram-iOS/Application.swift) | Starts the SDK and registers its proxy. If the SDK is unavailable, Telegram connects directly. |
+| [`Network.swift`](submodules/TelegramCore/Sources/Network/Network.swift) | Gives that proxy to Telegram's transport. A proxy the user selects in Telegram still wins. |
+| [`openrung/telegram.go`](openrung/telegram.go), [`openrung/hosts.patch`](openrung/hosts.patch) | Telegram reaches its data centers by IP address, so the build adds one declaration, `telegram-dc.invalid`, that matches Telegram's published ranges. |
 
-## Integration and tests
+Everything else is what an unofficial client needs: its own name, icon and
+bundle ID. [Integration notes, build and tests](openrung/README.md).
 
-- [Application.swift](Telegram/Telegram-iOS/Application.swift) registers a lazy,
-  process-local SOCKS5 endpoint. The app starts the SDK once, on demand.
-  An unavailable SDK leaves Telegram's direct transport in place.
-- [TelegramCore](submodules/TelegramCore/Sources/Network/Network.swift) chooses
-  the transport proxy at account startup and on proxy changes. Both the Rust
-  engine and MtProtoKit receive the same settings. The helper adds no retries.
-- [The SDK build](openrung/build-sdk.sh) uses a temporary copy of OpenRung
-  0.3.3. Set `OPENRUNG_SDK` if its Git checkout is elsewhere.
-  The stock SDK accepts hostnames. TeleRung adds the same
-  [address list](openrung/telegram.go) and [host matcher](openrung/hosts.patch)
-  as [Android](https://github.com/openrung/telerung-android/tree/820706e970a030a9eb022f5e88739dd3b6e834c5/openrung)
-  so `telegram-dc.invalid` selects Telegram's published IPv4 and IPv6 ranges.
+## Get it
 
-```sh
-export DESTINATION='platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
-./openrung/build-sdk.sh test
-./openrung/test-integration.sh
-```
+There is no published iOS build yet. [Build it for Simulator](openrung/README.md#build-for-simulator)
+on an Apple silicon Mac, or [download the Android APK](https://github.com/openrung/telerung-android/releases/latest).
 
-Choose an installed simulator for `DESTINATION`. The first script checks Go
-formatting, vet, race tests, module licenses and the Swift SDK suite. The second
-compiles the app adapter and tests proxy selection, credential redaction and
-SOCKS address encoding in isolation. Neither requires a Telegram account.
-To run the full MtProtoKit suite on macOS, use
-`(cd submodules/MtProtoKit && swift test --build-system native)`.
+> [!NOTE]
+> TeleRung is not made or endorsed by Telegram. Use a test account. A relay
+> sees which Telegram data center a connection goes to, and when; Telegram's
+> MTProto encryption stays in place. Read
+> [what the SDK sends](https://github.com/openrung/openrung-sdk#what-the-sdk-sends)
+> before you use it. Calls, push notifications, app extensions and web content
+> are outside this integration.
+
+## License
 
 The OpenRung SDK and the added files marked MPL-2.0 use the
-[Mozilla Public License 2.0](openrung/LICENSE). The app bundles the SDK's
-[third-party notices](https://github.com/openrung/openrung-sdk/blob/a0ce31991333f5e84f91ae4906f06506cb5a0dd5/THIRD_PARTY_NOTICES.md).
-Upstream code retains its original licensing and attribution.
+[Mozilla Public License 2.0](openrung/LICENSE). Upstream Telegram code keeps
+its original licensing and attribution.
